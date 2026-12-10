@@ -1,0 +1,123 @@
+{{- $dbName := include "vprofile.db.name" . -}}
+{{- $secretName := include "vprofile.secretName" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $dbName }}
+  labels:
+    {{- include "vprofile.componentLabels" (dict "root" . "component" "database" "app" $dbName "tier" "database") | nindent 4 }}
+spec:
+  replicas: {{ .Values.db.replicas }}
+  strategy:
+    type: {{ if .Values.db.persistenceEnabled }}Recreate{{ else }}RollingUpdate{{ end }}
+  selector:
+    matchLabels:
+      {{- include "vprofile.selectorLabels" (dict "root" . "app" $dbName) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "vprofile.componentLabels" (dict "root" . "component" "database" "app" $dbName "tier" "database") | nindent 8 }}
+      {{- if not .Values.secrets.existingSecret }}
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "vprofile.serviceAccountName" . }}
+      {{- if .Values.dockerregistry.enabled }}
+      imagePullSecrets:
+        - name: {{ include "vprofile.dockerRegistrySecretName" . }}
+      {{- end }}
+      {{- if and .Values.db.persistenceEnabled .Values.db.removeLostFound }}
+      initContainers:
+        - name: remove-lost-found
+          image: "{{ .Values.initcontainers.image }}:{{ .Values.initcontainers.tag }}"
+          imagePullPolicy: {{ .Values.initcontainers.pullPolicy }}
+          command:
+            - rm
+            - -rf
+            - /var/lib/mysql/lost+found
+          volumeMounts:
+            - name: vprodb-storage
+              mountPath: /var/lib/mysql
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+      {{- end }}
+      containers:
+        - name: mysql
+          image: "{{ .Values.db.image }}:{{ .Values.db.tag }}"
+          imagePullPolicy: {{ .Values.db.pullPolicy }}
+          ports:
+            - name: mysql
+              containerPort: {{ .Values.db.containerPort }}
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: mysql-root-password
+            {{- if .Values.secrets.dbName }}
+            - name: MYSQL_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: mysql-database
+            {{- end }}
+            {{- if .Values.secrets.dbUser }}
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: mysql-user
+            {{- end }}
+            {{- if .Values.secrets.dbPassword }}
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: mysql-password
+            {{- end }}
+          volumeMounts:
+            - name: vprodb-storage
+              mountPath: /var/lib/mysql
+          resources:
+            requests:
+              cpu: {{ .Values.db.cpuRequest }}
+              memory: {{ .Values.db.memoryRequest }}
+            limits:
+              cpu: {{ .Values.db.cpuLimit }}
+              memory: {{ .Values.db.memoryLimit }}
+          startupProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - mysqladmin ping -h 127.0.0.1 -u root -p"$MYSQL_ROOT_PASSWORD"
+            failureThreshold: 20
+            periodSeconds: 5
+            timeoutSeconds: 3
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - mysqladmin ping -h 127.0.0.1 -u root -p"$MYSQL_ROOT_PASSWORD"
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket:
+              port: mysql
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+      volumes:
+        - name: vprodb-storage
+          {{- if .Values.db.persistenceEnabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "vprofile.db.pvcName" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}

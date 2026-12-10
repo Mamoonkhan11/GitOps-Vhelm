@@ -1,0 +1,25 @@
+vprofile has been deployed to namespace {{ .Release.Namespace }}.
+
+1. Check workload and PVC status:
+   kubectl get pods,pvc,svc -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+
+2. Access the application:
+{{- if .Values.ingress.enabled }}
+  http://{{ default "<ingress-ip>" .Values.ingress.host }}{{ .Values.ingress.path | default "/" }}
+{{- else if contains "NodePort" .Values.app.serviceType }}
+  export NODE_PORT=$(kubectl get --namespace {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "vprofile.app.serviceName" . }})
+  export NODE_IP=$(kubectl get nodes --namespace {{ .Release.Namespace }} -o jsonpath="{.items[0].status.addresses[0].address}")
+  echo http://$NODE_IP:$NODE_PORT
+{{- else if contains "LoadBalancer" .Values.app.serviceType }}
+  kubectl get --namespace {{ .Release.Namespace }} svc -w {{ include "vprofile.app.serviceName" . }}
+{{- else }}
+  kubectl port-forward --namespace {{ .Release.Namespace }} svc/{{ include "vprofile.app.serviceName" . }} {{ .Values.app.servicePort }}:{{ .Values.app.servicePort }}
+  Then open http://127.0.0.1:{{ .Values.app.servicePort }}
+{{- end }}
+
+3. Run the Helm connection test:
+   helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+{{- if and (not .Values.secrets.existingSecret) (or (eq .Values.secrets.dbRootPassword "vprodbpass") (eq .Values.secrets.rabbitmqPassword "guest")) }}
+
+WARNING: Default credentials are configured in values.yaml. Override secrets.* or set secrets.existingSecret before deploying to non-dev environments.
+{{- end }}

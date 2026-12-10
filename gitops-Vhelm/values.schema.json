@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "vprofile Helm Chart Values",
+  "type": "object",
+  "properties": {
+    "app": {
+      "type": "object",
+      "properties": {
+        "image": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string", "minLength": 1 },
+        "replicas": { "type": "integer", "minimum": 1 },
+        "containerPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "servicePort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "serviceType": { "type": "string", "enum": ["ClusterIP", "NodePort", "LoadBalancer"] },
+        "autoscalingEnabled": { "type": "boolean" },
+        "minReplicas": { "type": "integer", "minimum": 1 },
+        "maxReplicas": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "db": {
+      "type": "object",
+      "properties": {
+        "image": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string", "minLength": 1 },
+        "replicas": { "type": "integer", "minimum": 1, "maximum": 1 },
+        "containerPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "servicePort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "persistenceEnabled": { "type": "boolean" },
+        "storageClass": { "type": "string" },
+        "storageSize": { "type": "string", "minLength": 1 }
+      }
+    },
+    "memcached": {
+      "type": "object",
+      "properties": {
+        "image": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string", "minLength": 1 },
+        "replicas": { "type": "integer", "minimum": 1 },
+        "containerPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "servicePort": { "type": "integer", "minimum": 1, "maximum": 65535 }
+      }
+    },
+    "rabbitmq": {
+      "type": "object",
+      "properties": {
+        "image": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string", "minLength": 1 },
+        "replicas": { "type": "integer", "minimum": 1 },
+        "containerPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "servicePort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "managementPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "defaultUser": { "type": "string" }
+      }
+    },
+    "initcontainers": {
+      "type": "object",
+      "properties": {
+        "image": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string", "minLength": 1 }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "className": { "type": "string" },
+        "scheme": { "type": "string", "enum": ["internet-facing", "internal"] },
+        "targetType": { "type": "string", "enum": ["ip", "instance"] },
+        "host": { "type": "string" },
+        "servicePort": { "type": "integer", "minimum": 1, "maximum": 65535 }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "properties": {
+        "existingSecret": { "type": "string" },
+        "dbRootPassword": { "type": "string" },
+        "dbName": { "type": "string" },
+        "dbUser": { "type": "string" },
+        "dbPassword": { "type": "string" },
+        "rabbitmqPassword": { "type": "string" }
+      }
+    },
+    "dockerregistry": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "server": { "type": "string" },
+        "username": { "type": "string" },
+        "password": { "type": "string" },
+        "email": { "type": "string" }
+      }
+    }
+  }
+}

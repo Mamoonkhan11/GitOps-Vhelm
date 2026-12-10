@@ -1,0 +1,111 @@
+{{- $appName := include "vprofile.app.name" . -}}
+{{- $dbHost := include "vprofile.db.name" . -}}
+{{- $memcachedHost := include "vprofile.memcached.name" . -}}
+{{- $rabbitmqHost := include "vprofile.rabbitmq.name" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $appName }}
+  labels:
+    {{- include "vprofile.componentLabels" (dict "root" . "component" "frontend" "app" $appName "tier" "frontend") | nindent 4 }}
+spec:
+  {{- if not .Values.app.autoscalingEnabled }}
+  replicas: {{ .Values.app.replicas }}
+  {{- end }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "vprofile.selectorLabels" (dict "root" . "app" $appName) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "vprofile.componentLabels" (dict "root" . "component" "frontend" "app" $appName "tier" "frontend") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "vprofile.serviceAccountName" . }}
+      {{- if .Values.dockerregistry.enabled }}
+      imagePullSecrets:
+        - name: {{ include "vprofile.dockerRegistrySecretName" . }}
+      {{- end }}
+      {{- if .Values.app.waitForBackendServices }}
+      initContainers:
+        - name: wait-for-backend-services
+          image: "{{ .Values.initcontainers.image }}:{{ .Values.initcontainers.tag }}"
+          imagePullPolicy: {{ .Values.initcontainers.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z -w 2 {{ $dbHost }} {{ .Values.db.servicePort }}; do
+                echo "Waiting for MySQL ({{ $dbHost }}:{{ .Values.db.servicePort }})..."
+                sleep 3
+              done
+              echo "MySQL is running."
+
+              until nc -z -w 2 {{ $memcachedHost }} {{ .Values.memcached.servicePort }}; do
+                echo "Waiting for Memcached ({{ $memcachedHost }}:{{ .Values.memcached.servicePort }})..."
+                sleep 3
+              done
+              echo "Memcached is running."
+
+              until nc -z -w 2 {{ $rabbitmqHost }} {{ .Values.rabbitmq.servicePort }}; do
+                echo "Waiting for RabbitMQ ({{ $rabbitmqHost }}:{{ .Values.rabbitmq.servicePort }})..."
+                sleep 3
+              done
+              echo "RabbitMQ is running. Starting Tomcat..."
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+      {{- end }}
+      containers:
+        - name: tomcat
+          image: "{{ .Values.app.image }}:{{ .Values.app.tag }}"
+          imagePullPolicy: {{ .Values.app.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.app.containerPort }}
+          resources:
+            requests:
+              cpu: {{ .Values.app.cpuRequest }}
+              memory: {{ .Values.app.memoryRequest }}
+            limits:
+              cpu: {{ .Values.app.cpuLimit }}
+              memory: {{ .Values.app.memoryLimit }}
+          startupProbe:
+            {{- if .Values.app.probeHttpPath }}
+            httpGet:
+              path: {{ .Values.app.probeHttpPath }}
+              port: http
+            {{- else }}
+            tcpSocket:
+              port: http
+            {{- end }}
+            failureThreshold: 24
+            periodSeconds: 5
+          readinessProbe:
+            {{- if .Values.app.probeHttpPath }}
+            httpGet:
+              path: {{ .Values.app.probeHttpPath }}
+              port: http
+            {{- else }}
+            tcpSocket:
+              port: http
+            {{- end }}
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            {{- if .Values.app.probeHttpPath }}
+            httpGet:
+              path: {{ .Values.app.probeHttpPath }}
+              port: http
+            {{- else }}
+            tcpSocket:
+              port: http
+            {{- end }}
+            initialDelaySeconds: 30
+            periodSeconds: 10

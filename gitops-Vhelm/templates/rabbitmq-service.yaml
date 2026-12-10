@@ -1,0 +1,22 @@
+{{- $rabbitmqName := include "vprofile.rabbitmq.name" . -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $rabbitmqName }}
+  labels:
+    {{- include "vprofile.componentLabels" (dict "root" . "component" "messaging" "app" $rabbitmqName "tier" "messaging") | nindent 4 }}
+spec:
+  type: {{ .Values.rabbitmq.serviceType }}
+  selector:
+    {{- include "vprofile.selectorLabels" (dict "root" . "app" $rabbitmqName) | nindent 4 }}
+  ports:
+    - name: amqp
+      protocol: TCP
+      port: {{ .Values.rabbitmq.servicePort }}
+      targetPort: amqp
+    {{- if .Values.rabbitmq.exposeManagementPort }}
+    - name: management
+      protocol: TCP
+      port: {{ .Values.rabbitmq.managementPort }}
+      targetPort: management
+    {{- end }}

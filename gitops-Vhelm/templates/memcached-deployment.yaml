@@ -1,0 +1,51 @@
+{{- $memcachedName := include "vprofile.memcached.name" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $memcachedName }}
+  labels:
+    {{- include "vprofile.componentLabels" (dict "root" . "component" "cache" "app" $memcachedName "tier" "cache") | nindent 4 }}
+spec:
+  replicas: {{ .Values.memcached.replicas }}
+  selector:
+    matchLabels:
+      {{- include "vprofile.selectorLabels" (dict "root" . "app" $memcachedName) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "vprofile.componentLabels" (dict "root" . "component" "cache" "app" $memcachedName "tier" "cache") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "vprofile.serviceAccountName" . }}
+      containers:
+        - name: memcached
+          image: "{{ .Values.memcached.image }}:{{ .Values.memcached.tag }}"
+          imagePullPolicy: {{ .Values.memcached.pullPolicy }}
+          ports:
+            - name: memcached
+              containerPort: {{ .Values.memcached.containerPort }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 11211
+            runAsGroup: 11211
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: {{ .Values.memcached.cpuRequest }}
+              memory: {{ .Values.memcached.memoryRequest }}
+            limits:
+              cpu: {{ .Values.memcached.cpuLimit }}
+              memory: {{ .Values.memcached.memoryLimit }}
+          readinessProbe:
+            tcpSocket:
+              port: memcached
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: memcached
+            initialDelaySeconds: 10
+            periodSeconds: 10

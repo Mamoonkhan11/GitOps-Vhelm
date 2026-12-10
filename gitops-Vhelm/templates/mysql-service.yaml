@@ -1,0 +1,16 @@
+{{- $dbName := include "vprofile.db.name" . -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $dbName }}
+  labels:
+    {{- include "vprofile.componentLabels" (dict "root" . "component" "database" "app" $dbName "tier" "database") | nindent 4 }}
+spec:
+  type: {{ .Values.db.serviceType }}
+  selector:
+    {{- include "vprofile.selectorLabels" (dict "root" . "app" $dbName) | nindent 4 }}
+  ports:
+    - name: mysql
+      protocol: TCP
+      port: {{ .Values.db.servicePort }}
+      targetPort: mysql

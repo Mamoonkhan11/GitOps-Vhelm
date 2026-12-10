@@ -1,0 +1,67 @@
+{{- $rabbitmqName := include "vprofile.rabbitmq.name" . -}}
+{{- $secretName := include "vprofile.secretName" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $rabbitmqName }}
+  labels:
+    {{- include "vprofile.componentLabels" (dict "root" . "component" "messaging" "app" $rabbitmqName "tier" "messaging") | nindent 4 }}
+spec:
+  replicas: {{ .Values.rabbitmq.replicas }}
+  selector:
+    matchLabels:
+      {{- include "vprofile.selectorLabels" (dict "root" . "app" $rabbitmqName) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "vprofile.componentLabels" (dict "root" . "component" "messaging" "app" $rabbitmqName "tier" "messaging") | nindent 8 }}
+      {{- if not .Values.secrets.existingSecret }}
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "vprofile.serviceAccountName" . }}
+      containers:
+        - name: rabbitmq
+          image: "{{ .Values.rabbitmq.image }}:{{ .Values.rabbitmq.tag }}"
+          imagePullPolicy: {{ .Values.rabbitmq.pullPolicy }}
+          ports:
+            - name: amqp
+              containerPort: {{ .Values.rabbitmq.containerPort }}
+            - name: management
+              containerPort: {{ .Values.rabbitmq.managementPort }}
+          env:
+            {{- if .Values.rabbitmq.defaultUser }}
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: rabbitmq-user
+            {{- end }}
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: rabbitmq-password
+          resources:
+            requests:
+              cpu: {{ .Values.rabbitmq.cpuRequest }}
+              memory: {{ .Values.rabbitmq.memoryRequest }}
+            limits:
+              cpu: {{ .Values.rabbitmq.cpuLimit }}
+              memory: {{ .Values.rabbitmq.memoryLimit }}
+          startupProbe:
+            tcpSocket:
+              port: amqp
+            failureThreshold: 18
+            periodSeconds: 5
+          readinessProbe:
+            tcpSocket:
+              port: amqp
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: amqp
+            initialDelaySeconds: 30
+            periodSeconds: 10

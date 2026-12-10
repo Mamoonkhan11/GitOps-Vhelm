@@ -1,0 +1,16 @@
+{{- $memcachedName := include "vprofile.memcached.name" . -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $memcachedName }}
+  labels:
+    {{- include "vprofile.componentLabels" (dict "root" . "component" "cache" "app" $memcachedName "tier" "cache") | nindent 4 }}
+spec:
+  type: {{ .Values.memcached.serviceType }}
+  selector:
+    {{- include "vprofile.selectorLabels" (dict "root" . "app" $memcachedName) | nindent 4 }}
+  ports:
+    - name: memcached
+      protocol: TCP
+      port: {{ .Values.memcached.servicePort }}
+      targetPort: memcached

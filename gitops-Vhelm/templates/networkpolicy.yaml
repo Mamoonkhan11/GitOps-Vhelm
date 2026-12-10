@@ -1,0 +1,68 @@
+{{- if and (hasKey .Values "networkPolicy") .Values.networkPolicy.enabled -}}
+{{- $appName := include "vprofile.app.name" . -}}
+{{- $dbName := include "vprofile.db.name" . -}}
+{{- $memcachedName := include "vprofile.memcached.name" . -}}
+{{- $rabbitmqName := include "vprofile.rabbitmq.name" . -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-from-app" $dbName }}
+  labels:
+    {{- include "vprofile.componentLabels" (dict "root" . "component" "database" "app" $dbName "tier" "database") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "vprofile.selectorLabels" (dict "root" . "app" $dbName) | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "vprofile.selectorLabels" (dict "root" . "app" $appName) | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.db.servicePort }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-from-app" $memcachedName }}
+  labels:
+    {{- include "vprofile.componentLabels" (dict "root" . "component" "cache" "app" $memcachedName "tier" "cache") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "vprofile.selectorLabels" (dict "root" . "app" $memcachedName) | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "vprofile.selectorLabels" (dict "root" . "app" $appName) | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.memcached.servicePort }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-from-app" $rabbitmqName }}
+  labels:
+    {{- include "vprofile.componentLabels" (dict "root" . "component" "messaging" "app" $rabbitmqName "tier" "messaging") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "vprofile.selectorLabels" (dict "root" . "app" $rabbitmqName) | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "vprofile.selectorLabels" (dict "root" . "app" $appName) | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.rabbitmq.servicePort }}
+{{- end }}

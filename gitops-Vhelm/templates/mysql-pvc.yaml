@@ -1,0 +1,25 @@
+{{- if and .Values.db.persistenceEnabled (not .Values.db.existingClaim) -}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "vprofile.db.pvcName" . }}
+  labels:
+    {{- include "vprofile.componentLabels" (dict "root" . "component" "database" "app" (include "vprofile.db.name" .) "tier" "database") | nindent 4 }}
+  {{- if .Values.db.keepOnDelete }}
+  annotations:
+    helm.sh/resource-policy: keep
+  {{- end }}
+spec:
+  accessModes:
+    - {{ .Values.db.accessMode | default "ReadWriteOnce" }}
+  {{- if .Values.db.storageClass }}
+  {{- if (eq "-" .Values.db.storageClass) }}
+  storageClassName: ""
+  {{- else }}
+  storageClassName: {{ .Values.db.storageClass | quote }}
+  {{- end }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.db.storageSize | quote }}
+{{- end }}

@@ -1,0 +1,14 @@
+{{- if .Values.app.pdbEnabled -}}
+{{- $appName := include "vprofile.app.name" . -}}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $appName }}
+  labels:
+    {{- include "vprofile.componentLabels" (dict "root" . "component" "frontend" "app" $appName "tier" "frontend") | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.app.pdbMinAvailable }}
+  selector:
+    matchLabels:
+      {{- include "vprofile.selectorLabels" (dict "root" . "app" $appName) | nindent 6 }}
+{{- end }}

@@ -1,0 +1,27 @@
+{{- $appSvcName := include "vprofile.app.serviceName" . -}}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "vprofile.fullname" . }}-test-connection"
+  labels:
+    {{- include "vprofile.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  containers:
+    - name: test-connection
+      image: "{{ .Values.initcontainers.image }}:{{ .Values.initcontainers.tag }}"
+      imagePullPolicy: {{ .Values.initcontainers.pullPolicy }}
+      command:
+        - wget
+        - -qO-
+        - -T
+        - "5"
+        - "http://{{ $appSvcName }}:{{ .Values.app.servicePort }}"
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL

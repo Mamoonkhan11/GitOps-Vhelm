@@ -1,0 +1,17 @@
+{{- $appName := include "vprofile.app.name" . -}}
+{{- $appSvcName := include "vprofile.app.serviceName" . -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $appSvcName }}
+  labels:
+    {{- include "vprofile.componentLabels" (dict "root" . "component" "frontend" "app" $appName "tier" "frontend") | nindent 4 }}
+spec:
+  type: {{ .Values.app.serviceType }}
+  selector:
+    {{- include "vprofile.selectorLabels" (dict "root" . "app" $appName) | nindent 4 }}
+  ports:
+    - name: http
+      protocol: TCP
+      port: {{ .Values.app.servicePort }}
+      targetPort: http
