@@ -1,0 +1,142 @@
+name: Validate Helm Image Update
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'gitops-Vhelm/values.yaml'
+  push:
+    branches: [main]
+    paths:
+      - 'gitops-Vhelm/values.yaml'
+
+jobs:
+  check-image-changed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ensure yq is installed
+        run: |
+          if ! command -v yq >/dev/null 2>&1; then
+            sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+            sudo chmod +x /usr/local/bin/yq
+          fi
+          yq --version
+
+      - name: Compare image tag between base and head
+        id: compare
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            BASE_REF="$PR_BASE_SHA"
+          else
+            if [ -n "$PUSH_BEFORE_SHA" ] && [ "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+              BASE_REF="$PUSH_BEFORE_SHA"
+            elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+              BASE_REF="HEAD~1"
+            else
+              BASE_REF=""
+            fi
+          fi
+
+          if [ -n "$BASE_REF" ] && git cat-file -e "${BASE_REF}:gitops-Vhelm/values.yaml" 2>/dev/null; then
+            BASE_TAG=$(git show "${BASE_REF}:gitops-Vhelm/values.yaml" | yq '.app.tag')
+          else
+            BASE_TAG="none"
+          fi
+
+          NEW_IMAGE=$(yq '.app.image' gitops-Vhelm/values.yaml)
+          NEW_TAG=$(yq '.app.tag' gitops-Vhelm/values.yaml)
+
+          {
+            echo "base_tag=$BASE_TAG"
+            echo "new_tag=$NEW_TAG"
+            echo "new_image=$NEW_IMAGE"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Current tag in base ($BASE_REF): $BASE_TAG"
+          echo "Proposed tag in head: $NEW_TAG"
+
+          if [ -z "$NEW_TAG" ] || [ "$NEW_TAG" = "null" ]; then
+            echo "::error::Image tag (.app.tag) is missing or null in gitops-Vhelm/values.yaml."
+            exit 1
+          fi
+
+          if [ "$BASE_TAG" = "$NEW_TAG" ]; then
+            echo "::error::Image tag did not change ($NEW_TAG). Failing pipeline."
+            exit 1
+          fi
+
+          echo "Image tag updated from $BASE_TAG to $NEW_TAG."
+
+      - name: Validate Helm chart
+        run: |
+          helm lint ./gitops-Vhelm
+          helm template vprofile ./gitops-Vhelm >/dev/null
+
+      - name: Send Slack notification
+        if: always()
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
+          JOB_STATUS: ${{ job.status }}
+          BASE_TAG: ${{ steps.compare.outputs.base_tag }}
+          NEW_TAG: ${{ steps.compare.outputs.new_tag }}
+          NEW_IMAGE: ${{ steps.compare.outputs.new_image }}
+          REPO: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          ACTOR: ${{ github.actor }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "::warning::SLACK_WEBHOOK_URL secret is not configured; skipping Slack notification."
+            exit 0
+          fi
+
+          if [ "$JOB_STATUS" = "success" ]; then
+            STATUS_TEXT="PASS"
+            COLOR="#36a64f"
+          else
+            STATUS_TEXT="FAIL"
+            COLOR="#dc3545"
+          fi
+
+          PAYLOAD=$(jq -n \
+            --arg status "$STATUS_TEXT" \
+            --arg color "$COLOR" \
+            --arg repo "$REPO" \
+            --arg ref "$REF_NAME" \
+            --arg event "$EVENT_NAME" \
+            --arg actor "$ACTOR" \
+            --arg image "${NEW_IMAGE:-N/A}" \
+            --arg base_tag "${BASE_TAG:-N/A}" \
+            --arg new_tag "${NEW_TAG:-N/A}" \
+            --arg run_url "$RUN_URL" \
+            '{
+              attachments: [
+                {
+                  color: $color,
+                  title: ("Validate Helm Image Update: " + $status),
+                  title_link: $run_url,
+                  fields: [
+                    { title: "Repository", value: $repo, short: true },
+                    { title: "Event / Branch", value: ($event + " (" + $ref + ")"), short: true },
+                    { title: "Image", value: $image, short: false },
+                    { title: "Base Tag", value: $base_tag, short: true },
+                    { title: "New Tag", value: $new_tag, short: true },
+                    { title: "Triggered By", value: $actor, short: true },
+                    { title: "Status", value: $status, short: true }
+                  ],
+                  footer: "GitHub Actions • Helm Validation"
+                }
+              ]
+            }')
+
+          curl -fsSL -X POST -H 'Content-type: application/json' --data "$PAYLOAD" "$SLACK_WEBHOOK_URL"
