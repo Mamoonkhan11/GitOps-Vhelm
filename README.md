@@ -109,24 +109,19 @@ helm test vprofile -n gitops-project
 - **`secrets`**: `existingSecret`, `nameOverride`, `dbRootPassword`, `dbName`, `dbUser`, `dbPassword`, and `rabbitmqPassword`. Override default credentials before deploying to non-dev environments.
 - **`dockerregistry`**: `enabled`, `secretName`, `server`, `username`, `password`, and `email`. When `enabled: true`, creates a `kubernetes.io/dockerconfigjson` Secret and attaches `imagePullSecrets` to the `app` and `db` Deployments.
 
-## CI/CD Image Validation Pipeline
+## CI/CD Helm Validation Pipeline
 
-The workflow [`.github/workflows/helm-image-validate.yaml`](.github/workflows/helm-image-validate.yaml) (`Validate Helm Image Update`) guards `gitops-Vhelm/values.yaml`:
+The workflow [`.github/workflows/helm-image-validate.yaml`](.github/workflows/helm-image-validate.yaml) (`Validate Helm Chart`) runs only on pull requests targeting `main` (`opened`, `synchronize`, `reopened`) and does not trigger on merge (`push`):
 
-1. **Pull Requests to `main`** (`opened`, `synchronize`, `reopened`):
-   - Compares `.app.image` and `.app.tag` between the PR base commit on `main` and the PR head.
-   - Fails if `.app.image` or `.app.tag` is missing/`null`, or if neither changed (enforced for all actors, including `github-actions[bot]`).
-   - Runs `helm lint ./gitops-Vhelm` and `helm template`.
-2. **Pushes to `main`**:
-   - Verifies via the GitHub API that the commit on `main` is associated with a merged Pull Request; fails if `gitops-Vhelm/values.yaml` was modified directly on `main` without merging a PR.
-   - Re-validates image/tag changes and Helm chart rendering.
-3. **Slack Notifications**:
-   - Sends a `PASS` or `FAIL` summary (repository, branch/event, base vs. new `image:tag`, actor, and run link) using the `SLACK_WEBHOOK` repository secret.
+1. **Helm Validation** (`validate-helm` job):
+   - Runs `helm lint ./gitops-Vhelm` and `helm template vprofile ./gitops-Vhelm`.
+2. **Slack Notifications**:
+   - Sends a `PASS` or `FAIL` summary (repository, pull request, actor, and run link) using the `SLACK_WEBHOOK` repository secret.
 
 ### Required GitHub Repository Setup
 
 1. **Repository Secret**: Add `SLACK_WEBHOOK` under **Settings → Secrets and variables → Actions** with your Slack Incoming Webhook URL.
 2. **Branch Protection Ruleset on `main`**:
    - Target the default branch (`main`) with an empty **Bypass list** so neither admins nor bots can push directly.
-   - Enable **Require a pull request before merging** and **Require status checks to pass** (`check-image-changed`).
+   - Enable **Require a pull request before merging** and **Require status checks to pass** (`validate-helm`).
    - Upstream CI workflows opening PRs against this repository should authenticate with a PAT or GitHub App token (rather than `GITHUB_TOKEN`) so `pull_request` checks trigger automatically.
