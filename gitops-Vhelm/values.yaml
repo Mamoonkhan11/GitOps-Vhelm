@@ -5,7 +5,7 @@ app:
   nameOverride: vproapp
   serviceNameOverride: vproapp-service
   image: 667836586343.dkr.ecr.us-east-1.amazonaws.com/gitops/vimage
-  tag: 33932f531cef8bafaa6ba63af4363434d8203024
+  tag: c0018f2a104a6e24c9bd10affe4f65b5f975c765
   pullPolicy: IfNotPresent
   replicas: 1
   containerPort: 8080
