@@ -4,8 +4,8 @@
 app:
   nameOverride: vproapp
   serviceNameOverride: vproapp-service
-  image: professor8778/vprofile-app
-  tag: latest
+  image: 667836586343.dkr.ecr.us-east-1.amazonaws.com/gitops/vimage
+  tag: 33932f531cef8bafaa6ba63af4363434d8203024
   pullPolicy: IfNotPresent
   replicas: 1
   containerPort: 8080
@@ -23,7 +23,6 @@ app:
   targetCPUUtilizationPercentage: 75
   pdbEnabled: false
   pdbMinAvailable: 1
-
 db:
   nameOverride: vprodb
   image: professor8778/vprofile-db
@@ -45,7 +44,6 @@ db:
   memoryRequest: 256Mi
   cpuLimit: 500m
   memoryLimit: 1Gi
-
 memcached:
   nameOverride: vprocache01
   image: memcached
@@ -59,7 +57,6 @@ memcached:
   memoryRequest: 64Mi
   cpuLimit: 250m
   memoryLimit: 256Mi
-
 rabbitmq:
   nameOverride: vpromq01
   image: rabbitmq
@@ -76,12 +73,10 @@ rabbitmq:
   memoryRequest: 128Mi
   cpuLimit: 500m
   memoryLimit: 512Mi
-
 initcontainers:
   image: busybox
   tag: latest
   pullPolicy: IfNotPresent
-
 ingress:
   enabled: true
   className: alb
@@ -91,7 +86,6 @@ ingress:
   path: /
   pathType: Prefix
   servicePort: 8080
-
 secrets:
   # Set existingSecret to use an externally managed Secret (e.g., External Secrets / Sealed Secrets).
   existingSecret: ""
@@ -102,7 +96,6 @@ secrets:
   dbUser: ""
   dbPassword: ""
   rabbitmqPassword: "guest"
-
 dockerregistry:
   enabled: false
   secretName: vprofile-dockerregistry
