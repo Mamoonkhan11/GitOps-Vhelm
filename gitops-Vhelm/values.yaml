@@ -84,7 +84,7 @@ ingress:
   pathType: Prefix
   servicePort: 8080
   httpsPort: 443
-  certificateArn: "arn:aws:acm:us-east-1:667836586343:certificate/9db5c592-4a37-42ed-9e4b-0f786739fcae"
+  certificateArn: "arn:aws:acm:us-east-1:667836586343:certificate/d69ee151-e567-4290-8139-2c94d6197db2"
 secrets:
   existingSecret: ""
   nameOverride: vprofile-secrets
