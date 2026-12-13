@@ -79,7 +79,7 @@ ingress:
   className: alb
   scheme: internet-facing
   targetType: ip
-  host: vprofile.restdigi.online
+  host: vprofile.<domain_name>
   path: /
   pathType: Prefix
   servicePort: 8080
