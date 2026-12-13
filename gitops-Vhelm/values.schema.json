@@ -67,7 +67,9 @@
         "scheme": { "type": "string", "enum": ["internet-facing", "internal"] },
         "targetType": { "type": "string", "enum": ["ip", "instance"] },
         "host": { "type": "string" },
-        "servicePort": { "type": "integer", "minimum": 1, "maximum": 65535 }
+        "servicePort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "httpsPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "certificateArn": { "type": "string" }
       }
     },
     "secrets": {

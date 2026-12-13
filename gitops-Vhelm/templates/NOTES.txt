@@ -5,7 +5,7 @@ vprofile has been deployed to namespace {{ .Release.Namespace }}.
 
 2. Access the application:
 {{- if .Values.ingress.enabled }}
-  http://{{ default "<ingress-ip>" .Values.ingress.host }}{{ .Values.ingress.path | default "/" }}
+  https://{{ default "<ingress-ip>" .Values.ingress.host }}{{ .Values.ingress.path | default "/" }}
 {{- else if contains "NodePort" .Values.app.serviceType }}
   export NODE_PORT=$(kubectl get --namespace {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "vprofile.app.serviceName" . }})
   export NODE_IP=$(kubectl get nodes --namespace {{ .Release.Namespace }} -o jsonpath="{.items[0].status.addresses[0].address}")
